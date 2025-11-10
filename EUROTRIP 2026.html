@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Planificador de Viajes - Tefi</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --panel: #ffffff;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.12);
+      --text: #111827;
+      --muted: #6b7280;
+      --radius-lg: 1.25rem;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMac, "Segoe UI", sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    header {
+      background: #fff; border-bottom: 1px solid #e5e7eb;
+      padding: 1rem 1.5rem; display: flex; justify-content: space-between; align-items: center;
+    }
+    header h1 { font-size: 1rem; margin: 0; }
+    header small { color: var(--muted); font-size: .65rem; }
+    .tag { background: var(--accent-soft); color: var(--accent); padding: .2rem .7rem; border-radius: 9999px; font-size: .65rem; font-weight: 600; }
+    main { flex: 1; display: grid; grid-template-columns: 260px 1fr 320px; gap: 1rem; padding: 1rem 1.5rem 1.5rem; }
+    @media(max-width:1100px){ main { grid-template-columns: 1fr; } }
+    .panel { background: var(--panel); border: 1px solid #e5e7eb; border-radius: var(--radius-lg); padding: 1rem; }
+    h2 { font-size: .85rem; margin-top: 0; }
+    input, select, textarea {
+      width: 100%; padding: .45rem .6rem; border: 1px solid #d1d5db; border-radius: .5rem; font-size: .72rem; background: #fff;
+    }
+    textarea { resize: vertical; }
+    .input-group { display: flex; gap: .5rem; margin-bottom: .6rem; }
+    button {
+      border: none; background: var(--accent); color: #fff; padding: .4rem .8rem; border-radius: .5rem;
+      font-size: .7rem; font-weight: 600; cursor: pointer;
+    }
+    button.secondary { background: #e5e7eb; color: #111827; }
+    button.danger { background: #ef4444; }
+    .trip-item { padding: .4rem .5rem; border-radius: .6rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .4rem; cursor: pointer; }
+    .trip-item.active { background: var(--accent-soft); border: 1px solid rgba(37,99,235,.35); }
+    .trip-name { font-size: .75rem; font-weight: 600; }
+    .trip-dates { font-size: .6rem; color: var(--muted); }
+    .tabs { display: flex; gap: .5rem; margin-bottom: .75rem; flex-wrap: wrap; }
+    .tab-btn {
+      background: #f3f4f6; border: 1px solid transparent; border-radius: .6rem; padding: .25rem .6rem; font-size: .67rem; cursor: pointer;
+    }
+    .tab-btn.active { background: #fff; border-color: #d1d5db; color: #111; }
+    .days-row { display: flex; gap: .4rem; margin-bottom: .8rem; overflow-x: auto; }
+    .day-pill { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: .9rem; padding: .3rem .65rem; font-size: .65rem; white-space: nowrap; cursor: pointer; }
+    .day-pill.active { background: var(--accent); color: #fff; border-color: transparent; }
+    .activity-card { border: 1px solid #e5e7eb; border-radius: .85rem; padding: .6rem .7rem .35rem; margin-bottom: .5rem; background: #fff; }
+    .activity-header { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+    .activity-title { font-size: .75rem; font-weight: 600; }
+    .activity-meta { font-size: .6rem; color: var(--muted); margin-top: .2rem; display: flex; gap: .5rem; flex-wrap: wrap; }
+    .summary-box { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: .75rem; padding: .55rem .7rem; margin-bottom: .7rem; }
+    .summary-line { display: flex; justify-content: space-between; font-size: .7rem; margin-bottom: .3rem; }
+    .transport-card, .tip-card {
+      border: 1px solid #e5e7eb; border-radius: .75rem; padding: .55rem .6rem .4rem; margin-bottom: .5rem; background: #fff;
+    }
+    .muted { color: var(--muted); font-size: .6rem; }
+    .section-title { font-size: .7rem; font-weight: 600; margin-bottom: .4rem; }
+
+    /* ==== ASISTENTE DENTRO DEL PANEL IZQUIERDO ==== */
+    #assistant-panel {
+      margin-top: 1rem;
+      width: 100%;
+      max-height: 260px;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 1rem;
+      display: flex;
+      flex-direction: column;
+      font-size: .75rem;
+    }
+    #assistant-header {
+      background: #2563eb;
+      color: white;
+      text-align: center;
+      padding: .5rem;
+      font-weight: 600;
+      border-radius: 1rem 1rem 0 0;
+    }
+    #assistant-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: .5rem;
+      display: flex;
+      flex-direction: column;
+      gap: .35rem;
+    }
+    .msg {
+      padding: .35rem .55rem;
+      border-radius: .7rem;
+      max-width: 95%;
+    }
+    .msg.bot { background: #f1f5f9; align-self: flex-start; }
+    .msg.user { background: #2563eb; color: white; align-self: flex-end; }
+    #assistant-input {
+      display: flex;
+      gap: .3rem;
+      padding: .4rem;
+      border-top: 1px solid #e5e7eb;
+    }
+    #assistant-input input {
+      flex: 1;
+      border: 1px solid #d1d5db;
+      border-radius: .5rem;
+      padding: .3rem .5rem;
+      font-size: .7rem;
+    }
+    #assistant-input button {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: .5rem;
+      padding: .3rem .6rem;
+      font-size: .7rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🧭 Planificador de viaje v2</h1>
+    <small>Itinerario + transporte + presupuesto + asistente.</small>
+  </div>
+    <div class="tag">Auto-guardado</div>
+</header>
+
+<main>
+  <!-- Lado izquierdo: viajes + asistente -->
+  <section class="panel" id="trips-panel">
+    <h2>Mis viajes</h2>
+    <div class="input-group">
+      <input id="trip-name" type="text" placeholder="Nombre (ej. Eurotrip 2026)" />
+    </div>
+    <div class="input-group">
+      <input id="trip-start" type="date" />
+      <input id="trip-end" type="date" />
+      <button id="add-trip">+</button>
+    </div>
+    <div id="trips-container"></div>
+
+    <!-- asistente reubicado -->
+    <div id="assistant-panel">
+      <div id="assistant-header">
+        🤖 Asistente de viaje
+      </div>
+      <div id="assistant-messages">
+        <div class="msg bot">Hola Tefi 👋 Te voy avisando si algo falta o si el plan está muy cargado.</div>
+      </div>
+      <div id="assistant-input">
+        <input id="assistant-text" type="text" placeholder="Pregúntame o cuéntame algo..." />
+        <button id="assistant-send">Enviar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Centro: contenido por tabs -->
+  <section class="panel" id="content-panel">
+    <div id="current-trip-title" style="font-weight:600; font-size:.8rem; margin-bottom:.5rem;">Selecciona un viaje</div>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="itinerary">Itinerario</button>
+      <button class="tab-btn" data-tab="transport">Transporte</button>
+      <button class="tab-btn" data-tab="budget">Presupuesto</button>
+      <button class="tab-btn" data-tab="tips">Tips / Asistente</button>
+    </div>
+
+    <!-- ITINERARY TAB -->
+    <div id="tab-itinerary">
+      <div class="days-row" id="days-container"></div>
+      <button id="add-day-btn" class="secondary" style="margin-bottom:.6rem;">+ Agregar día</button>
+      <div id="activities-container"></div>
+
+      <div id="add-activity-form" style="margin-top:.7rem;">
+        <div class="section-title">Agregar actividad</div>
+        <div class="input-group">
+          <input type="text" id="act-title" placeholder="Actividad (ej. Coliseo, Zúrich city tour)" />
+        </div>
+        <div class="input-group">
+          <input type="time" id="act-time" />
+          <input type="number" id="act-budget" placeholder="Presupuesto" min="0" step="0.01" />
+          <input type="number" id="act-cost" placeholder="Costo real" min="0" step="0.01" />
+        </div>
+        <div class="input-group">
+          <textarea id="act-notes" placeholder="Notas (entradas online, qué llevar, metro, dress code...)"></textarea>
+        </div>
+        <button id="save-activity">Guardar actividad</button>
+      </div>
+      <p id="no-day-msg" class="muted" style="display:none;">Agrega días para empezar.</p>
+    </div>
+
+    <!-- TRANSPORT TAB -->
+    <div id="tab-transport" style="display:none;">
+      <div class="section-title">Registrar vuelo o tren</div>
+      <div class="input-group">
+        <select id="tr-type">
+          <option value="vuelo">Vuelo</option>
+          <option value="tren">Tren</option>
+        </select>
+        <input id="tr-from" type="text" placeholder="Origen (ej. París)" />
+        <input id="tr-to" type="text" placeholder="Destino (ej. Roma)" />
+      </div>
+      <div class="input-group">
+        <input id="tr-company" type="text" placeholder="Aerolínea / Operador (ej. Iberia)" />
+        <input id="tr-code" type="text" placeholder="N° vuelo / tren" />
+      </div>
+      <div class="input-group">
+        <input id="tr-dep" type="datetime-local" />
+        <input id="tr-arr" type="datetime-local" />
+      </div>
+      <div class="input-group">
+        <input id="tr-cabin" type="number" min="0" placeholder="Maletas cabina" />
+        <input id="tr-checked" type="number" min="0" placeholder="Maletas bodega" />
+      </div>
+      <div class="input-group">
+        <textarea id="tr-notes" placeholder="Notas (llega muy tarde, hay que pedir taxi, política de equipaje, QR...)"></textarea>
+      </div>
+      <button id="tr-save">Guardar transporte</button>
+
+      <h3 style="font-size:.7rem; margin-top:.8rem;">Listado</h3>
+      <div id="transport-list"></div>
+    </div>
+
+    <!-- BUDGET TAB -->
+    <div id="tab-budget" style="display:none;">
+      <div class="section-title">Resumen de presupuesto</div>
+      <p class="muted">Se arma con lo que pusiste en actividades.</p>
+      <div id="budget-summary"></div>
+    </div>
+
+    <!-- TIPS TAB -->
+    <div id="tab-tips" style="display:none;">
+      <div class="section-title">Asistente de viaje</div>
+      <p class="muted" id="assistant-text-static">Aquí te dejo mejoras según lo que ya registraste.</p>
+      <div id="tips-list"></div>
+    </div>
+  </section>
+
+  <!-- Derecha: resumen -->
+  <section class="panel" id="summary-panel">
+    <h2>Resumen</h2>
+    <div class="summary-box">
+      <div class="summary-line"><span>Viaje:</span><span id="sum-trip-name">—</span></div>
+      <div class="summary-line"><span>Días:</span><span id="sum-days">0</span></div>
+      <div class="summary-line"><span>Actividades:</span><span id="sum-activities">0</span></div>
+      <div class="summary-line"><span>Ppto total:</span><span id="sum-budget">0</span></div>
+      <div class="summary-line"><span>Costo real:</span><span id="sum-real">0</span></div>
+    </div>
+    <h3 style="font-size:.7rem; margin-bottom:.4rem;">Días</h3>
+    <div id="summary-days"></div>
+
+    <h3 style="font-size:.7rem; margin-top:.75rem; margin-bottom:.4rem;">Transportes</h3>
+    <div id="summary-transport"></div>
+
+    <button id="export-btn" style="margin-top:.8rem; width:100%;">Exportar JSON</button>
+    <p class="muted" style="margin-top:.5rem;">* Todo se guarda en tu navegador automáticamente.</p>
+  </section>
+</main>
+
+<script>
+  // ====== ESTADO =======
+  const state = {
+    trips: [],
+    selectedTripId: null,
+    selectedDayId: null,
+  };
+
+  const STORAGE_KEY = "tefi-trip-planner-v2";
+  const $ = (id) => document.getElementById(id);
+  const genId = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
+
+  // ====== CARGA INICIAL ======
+  function loadFromStorage() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      try {
+        const data = JSON.parse(raw);
+        state.trips = data.trips || [];
+        state.selectedTripId = data.selectedTripId || null;
+        state.selectedDayId = data.selectedDayId || null;
+      } catch (e) {
+        console.warn("No se pudo leer storage", e);
+      }
+    } else {
+      // semilla
+      const t = {
+        id: genId(),
+        name: "Eurotrip Abril 2026",
+        start: "2026-04-02",
+        end: "2026-04-14",
+        days: [
+          { id: genId(), label: "Día 1 - Madrid / Roma", activities: [
+            { id: genId(), title: "Vuelo MAD → ROM", time: "17:00", budget: 120, cost: 120, notes: "Iberia - equipaje de mano" }
+          ]},
+          { id: genId(), label: "Día 2 - Roma", activities: []}
+        ],
+        transport: [
+          { id: genId(), type: "vuelo", from: "Madrid", to: "Roma", company: "Iberia", code: "IB1234", dep: "2026-04-02T17:00", arr: "2026-04-02T19:50", cabin: 2, checked: 1, notes: "Llegamos de noche" }
+        ]
+      };
+      state.trips.push(t);
+      state.selectedTripId = t.id;
+      state.selectedDayId = t.days[0].id;
+    }
+  }
+
+  function saveToStorage() {
+    const data = {
+      trips: state.trips,
+      selectedTripId: state.selectedTripId,
+      selectedDayId: state.selectedDayId
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  // ====== TRIPS ======
+  const tripsContainer = $("trips-container");
+  $("add-trip").addEventListener("click", () => {
+    const name = $("trip-name").value.trim();
+    if (!name) return alert("Ponle nombre al viaje 😅");
+    const start = $("trip-start").value;
+    const end = $("trip-end").value;
+    const trip = { id: genId(), name, start, end, days: [], transport: [] };
+    state.trips.push(trip);
+    state.selectedTripId = trip.id;
+    state.selectedDayId = null;
+    $("trip-name").value = "";
+    $("trip-start").value = "";
+    $("trip-end").value = "";
+    renderAll();
+  });
+
+  function renderTrips() {
+    tripsContainer.innerHTML = "";
+    state.trips.forEach(trip => {
+      const div = document.createElement("div");
+      div.className = "trip-item" + (trip.id === state.selectedTripId ? " active" : "");
+      div.innerHTML = `
+        <div>
+          <div class="trip-name">${trip.name}</div>
+          <div class="trip-dates">${trip.start || "sin fecha"} – ${trip.end || "sin fecha"}</div>
+        </div>
+        <button class="danger" data-del="${trip.id}" title="Eliminar">×</button>
+      `;
+      div.addEventListener("click", (e) => {
+        if (e.target.dataset.del) return;
+        state.selectedTripId = trip.id;
+        if (trip.days.length && !state.selectedDayId) state.selectedDayId = trip.days[0].id;
+        renderAll();
+      });
+      div.querySelector("[data-del]").addEventListener("click", () => {
+        if (confirm("¿Eliminar este viaje?")) {
+          state.trips = state.trips.filter(t => t.id !== trip.id);
+          if (state.selectedTripId === trip.id) {
+            state.selectedTripId = null;
+            state.selectedDayId = null;
+          }
+          renderAll();
+        }
+      });
+      tripsContainer.appendChild(div);
+    });
+
+    const trip = getCurrentTrip();
+    $("current-trip-title").textContent = trip ? trip.name : "Selecciona un viaje";
+  }
+
+  function getCurrentTrip() {
+    return state.trips.find(t => t.id === state.selectedTripId) || null;
+  }
+
+  function getCurrentDay() {
+    const trip = getCurrentTrip();
+    if (!trip) return null;
+    return trip.days.find(d => d.id === state.selectedDayId) || null;
+  }
+
+  // ====== TABS ======
+  const tabButtons = document.querySelectorAll(".tab-btn");
+  tabButtons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const tab = btn.dataset.tab;
+      tabButtons.forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      ["itinerary","transport","budget","tips"].forEach(t => {
+        $("tab-" + t).style.display = (t === tab) ? "block" : "none";
+      });
+    });
+  });
+
+  // ====== ITINERARY ======
+  $("add-day-btn").addEventListener("click", () => {
+    const trip = getCurrentTrip();
+    if (!trip) return alert("Primero crea o selecciona un viaje.");
+    const dayNumber = trip.days.length + 1;
+    const day = { id: genId(), label: "Día " + dayNumber, activities: [] };
+    trip.days.push(day);
+    state.selectedDayId = day.id;
+    renderAll();
+  });
+
+  function renderItinerary() {
+    const trip = getCurrentTrip();
+    const daysContainer = $("days-container");
+    const activitiesContainer = $("activities-container");
+    const noDayMsg = $("no-day-msg");
+
+    daysContainer.innerHTML = "";
+    activitiesContainer.innerHTML = "";
+
+    if (!trip) {
+      noDayMsg.style.display = "block";
+      return;
+    }
+
+    trip.days.forEach(day => {
+      const d = document.createElement("div");
+      d.className = "day-pill" + (day.id === state.selectedDayId ? " active" : "");
+      d.textContent = day.label;
+      d.addEventListener("click", () => {
+        state.selectedDayId = day.id;
+        renderAll();
+      });
+      daysContainer.appendChild(d);
+    });
+
+    noDayMsg.style.display = trip.days.length ? "none" : "block";
+
+    const day = getCurrentDay();
+    if (!day) return;
+
+    if (!day.activities.length) {
+      const p = document.createElement("p");
+      p.textContent = "Sin actividades aún. Agrega una abajo.";
+      p.className = "muted";
+      activitiesContainer.appendChild(p);
+    }
+
+    day.activities.forEach(act => {
+      const card = document.createElement("div");
+      card.className = "activity-card";
+      card.innerHTML = `
+        <div class="activity-header">
+          <div>
+            <div class="activity-title">${act.title}</div>
+          </div>
+          <button class="secondary" data-del="${act.id}" style="padding:.2rem .4rem;">-</button>
+        </div>
+        <div class="activity-meta">
+          ${act.time ? "⏰ " + act.time : ""}
+          ${typeof act.budget === "number" ? " · Ppto: " + act.budget : ""}
+          ${typeof act.cost === "number" && act.cost > 0 ? " · Real: " + act.cost : ""}
+        </div>
+        ${act.notes ? `<p style="font-size:.63rem; margin-top:.35rem;">${act.notes}</p>` : ""}
+      `;
+      card.querySelector("[data-del]").addEventListener("click", () => {
+        day.activities = day.activities.filter(a => a.id !== act.id);
+        renderAll();
+      });
+      activitiesContainer.appendChild(card);
+    });
+  }
+
+  // ====== GUARDAR ACTIVIDAD ======
+  $("save-activity").addEventListener("click", () => {
+    const trip = getCurrentTrip();
+    if (!trip) return;
+    const day = getCurrentDay();
+    if (!day) return;
+
+    const title = $("act-title").value.trim();
+    const time = $("act-time").value;
+    const budget = parseFloat($("act-budget").value || "0");
+    const cost = parseFloat($("act-cost").value || "0");
+    const notes = $("act-notes").value.trim();
+
+    if (!title) return alert("Ponle nombre a la actividad ✍️");
+
+    day.activities.push({
+      id: genId(),
+      title,
+      time,
+      budget,
+      cost,
+      notes
+    });
+
+    $("act-title").value = "";
+    $("act-time").value = "";
+    $("act-budget").value = "";
+    $("act-cost").value = "";
+    $("act-notes").value = "";
+
+    renderAll();
+
+    // ENVÍO A TU GOOGLE APPS SCRIPT (ya tenías esta URL)
+    fetch("https://script.google.com/macros/s/AKfycbzkUHJNE0wLt3qsGHRDH2X__hIS1ygmWaIzTP0fWpJ8sNiaJZRpfrfh96dsyVL5_oZX/exec", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        viaje: trip.name,
+        dia: day.label,
+        actividad: title,
+        hora: time,
+        presupuesto: budget,
+        costoReal: cost,
+        notas: notes
+      })
+    }).catch(err => {
+      console.error("No se pudo enviar al Script:", err);
+    });
+  });
+
+  // ====== TRANSPORT ======
+  $("tr-save").addEventListener("click", () => {
+    const trip = getCurrentTrip();
+    if (!trip) return alert("Primero selecciona un viaje.");
+    const t = {
+      id: genId(),
+      type: $("tr-type").value,
+      from: $("tr-from").value.trim(),
+      to: $("tr-to").value.trim(),
+      company: $("tr-company").value.trim(),
+      code: $("tr-code").value.trim(),
+      dep: $("tr-dep").value,
+      arr: $("tr-arr").value,
+      cabin: parseInt($("tr-cabin").value || "0"),
+      checked: parseInt($("tr-checked").value || "0"),
+      notes: $("tr-notes").value.trim()
+    };
+    trip.transport = trip.transport || [];
+    trip.transport.push(t);
+    ["tr-from","tr-to","tr-company","tr-code","tr-dep","tr-arr","tr-cabin","tr-checked","tr-notes"].forEach(id => $(id).value = "");
+    renderAll();
+  });
+
+  function renderTransport() {
+    const trip = getCurrentTrip();
+    const list = $("transport-list");
+    list.innerHTML = "";
+    if (!trip) return;
+    (trip.transport || []).forEach(tr => {
+      const div = document.createElement("div");
+      div.className = "transport-card";
+      div.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div><strong>${tr.type === "vuelo" ? "✈️" : "🚆"} ${tr.from} → ${tr.to}</strong></div>
+          <button class="secondary" data-del="${tr.id}" style="padding:.2rem .5rem;">-</button>
+        </div>
+        <div class="muted">
+          ${tr.company ? tr.company : ""} ${tr.code ? "· " + tr.code : ""}
+        </div>
+        <div class="muted">
+          ${tr.dep ? "Salida: " + tr.dep.replace("T"," ") : ""} ${tr.arr ? " · Llegada: " + tr.arr.replace("T"," ") : ""}
+        </div>
+        <div class="muted">
+          Cabina: ${tr.cabin || 0} · Bodega: ${tr.checked || 0}
+        </div>
+        ${tr.notes ? `<p style="font-size:.63rem; margin-top:.3rem;">${tr.notes}</p>` : ""}
+      `;
+      div.querySelector("[data-del]").addEventListener("click", () => {
+        trip.transport = trip.transport.filter(tt => tt.id !== tr.id);
+        renderAll();
+      });
+      list.appendChild(div);
+    });
+  }
+
+  // ====== BUDGET ======
+  function renderBudget() {
+    const trip = getCurrentTrip();
+    const container = $("budget-summary");
+    container.innerHTML = "";
+    if (!trip) return;
+    let totalBudget = 0;
+    let totalCost = 0;
+
+    trip.days.forEach(d => {
+      d.activities.forEach(a => {
+        totalBudget += (a.budget || 0);
+        totalCost += (a.cost || 0);
+      });
+    });
+
+    container.innerHTML = `
+      <div class="summary-box">
+        <div class="summary-line"><span>Presupuesto total registrado:</span><span>${totalBudget.toFixed(2)}</span></div>
+        <div class="summary-line"><span>Costo real:</span><span>${totalCost.toFixed(2)}</span></div>
+        <div class="summary-line"><span>Diferencia:</span><span style="color:${totalCost>totalBudget?'#b91c1c':'#15803d'}">${(totalCost - totalBudget).toFixed(2)}</span></div>
+      </div>
+      <p class="muted">* Para que esto funcione, llena ppto y costo real en cada actividad.</p>
+    `;
+  }
+
+  // ====== TIPS TAB (estático) ======
+  function renderTipsTab() {
+    const trip = getCurrentTrip();
+    const tipsList = $("tips-list");
+    tipsList.innerHTML = "";
+    if (!trip) {
+      tipsList.innerHTML = "<p class='muted'>Primero selecciona un viaje.</p>";
+      return;
+    }
+    const tips = [];
+    if (!trip.transport || trip.transport.length === 0) tips.push("No registraste vuelos/trenes. Hazlo ahora que te acuerdas.");
+    if (trip.days.length === 0) tips.push("Agrega la estructura del viaje: Día 1, Día 2, ...");
+    trip.days.forEach(d => {
+      if (d.activities.length === 0) tips.push(`${d.label} está vacío. Agrega al menos la actividad principal.`);
+    });
+    if (!tips.length) tips.push("Todo se ve ordenado. Ya puedes pasar a detalles como restaurantes o tickets.");
+    tips.forEach(t => {
+      const card = document.createElement("div");
+      card.className = "tip-card";
+      card.textContent = "💡 " + t;
+      tipsList.appendChild(card);
+    });
+  }
+
+  // ====== SUMMARY ======
+  function renderSummary() {
+    const trip = getCurrentTrip();
+    $("sum-trip-name").textContent = trip ? trip.name : "—";
+    const sd = $("summary-days");
+    const st = $("summary-transport");
+    sd.innerHTML = "";
+    st.innerHTML = "";
+    let totalActs = 0;
+    let totalBudget = 0;
+    let totalReal = 0;
+
+    if (trip) {
+      $("sum-days").textContent = trip.days.length;
+      trip.days.forEach(d => {
+        totalActs += d.activities.length;
+        d.activities.forEach(a => {
+          totalBudget += (a.budget || 0);
+          totalReal += (a.cost || 0);
+        });
+        const div = document.createElement("div");
+        div.style.fontSize = ".63rem";
+        div.textContent = `${d.label} · ${d.activities.length} act.`;
+        sd.appendChild(div);
+      });
+
+      (trip.transport || []).forEach(tr => {
+        const div = document.createElement("div");
+        div.style.fontSize = ".63rem";
+        div.textContent = `${tr.type === "vuelo" ? "✈️" : "🚆"} ${tr.from} → ${tr.to}`;
+        st.appendChild(div);
+      });
+    } else {
+      $("sum-days").textContent = "0";
+    }
+    $("sum-activities").textContent = totalActs;
+    $("sum-budget").textContent = totalBudget.toFixed(2);
+    $("sum-real").textContent = totalReal.toFixed(2);
+  }
+
+  // ====== ASISTENTE EN TIEMPO REAL ======
+  const assistantMessages = document.getElementById("assistant-messages");
+  const assistantInput = document.getElementById("assistant-text");
+  const assistantSend = document.getElementById("assistant-send");
+
+  let assistantMemory = {
+    missingTransport: false,
+    emptyDay: false,
+    overBudget: false,
+    overloadedDay: {}
+  };
+
+  function addAssistantMessage(text, sender="bot") {
+    const msg = document.createElement("div");
+    msg.className = "msg " + sender;
+    msg.textContent = text;
+    assistantMessages.appendChild(msg);
+    assistantMessages.scrollTop = assistantMessages.scrollHeight;
+  }
+
+  // 🔥 función nueva: pedir tips a tu Apps Script
+  function fetchRemoteTips(topic) {
+    // usamos la misma URL que usas para guardar, pero con ?topic=
+    const baseUrl = "https://script.google.com/macros/s/AKfycbzkUHJNE0wLt3qsGHRDH2X__hIS1ygmWaIzTP0fWpJ8sNiaJZRpfrfh96dsyVL5_oZX/exec";
+    const url = baseUrl + "?topic=" + encodeURIComponent(topic);
+
+    fetch(url)
+      .then(r => r.json())
+      .then(data => {
+        if (data && Array.isArray(data.tips)) {
+          data.tips.forEach(t => addAssistantMessage("🌍 " + t, "bot"));
+        }
+      })
+      .catch(err => {
+        console.warn("No se pudieron traer tips externos:", err);
+      });
+  }
+
+  // ahora el asistente ve el estado y también pide tips externos
+  function analyzeStateAndAdvise() {
+    const trip = getCurrentTrip();
+    if (!trip) return;
+
+    // 1. consejos locales
+    if ((!trip.transport || trip.transport.length === 0) && !assistantMemory.missingTransport) {
+      addAssistantMessage("Ve anotando vuelos/trenes en la pestaña Transporte para no olvidar horarios ni maletas ✈️🚆");
+      assistantMemory.missingTransport = true;
+      fetchRemoteTips("transporte");
+    }
+
+    const empty = trip.days.find(d => d.activities.length === 0);
+    if (empty && !assistantMemory.emptyDay) {
+      addAssistantMessage(`El ${empty.label} está vacío. Pon al menos actividad principal + comida + desplazamiento.`);
+      assistantMemory.emptyDay = true;
+      fetchRemoteTips("dia vacio");
+    }
+
+    trip.days.forEach(d => {
+      if (d.activities.length >= 6 && !assistantMemory.overloadedDay[d.id]) {
+        addAssistantMessage(`⚠️ ${d.label} tiene ${d.activities.length} actividades. Puedes agrupar por zonas o pasar algunas al día siguiente.`);
+        assistantMemory.overloadedDay[d.id] = true;
+        fetchRemoteTips("muchas actividades");
+      }
+    });
+
+    let totalBudget = 0;
+    let totalReal = 0;
+    trip.days.forEach(d => d.activities.forEach(a => {
+      totalBudget += (a.budget || 0);
+      totalReal += (a.cost || 0);
+    }));
+    if (totalBudget > 0 && totalReal > totalBudget && !assistantMemory.overBudget) {
+      addAssistantMessage("Te estás pasando del presupuesto registrado. Revisa comidas o entradas caras ese día 💸");
+      assistantMemory.overBudget = true;
+      fetchRemoteTips("ahorrar viaje");
+    }
+
+    // 2. si el nombre del viaje parece un destino, probamos con eso
+    if (trip.name) {
+      fetchRemoteTips(trip.name);
+    }
+  }
+
+  // chat manual
+  assistantSend.addEventListener("click", () => {
+    const text = assistantInput.value.trim();
+    if (!text) return;
+    addAssistantMessage(text, "user");
+    assistantInput.value = "";
+
+    const low = text.toLowerCase();
+    if (low.includes("maleta") || low.includes("equipaje")) {
+      addAssistantMessage("Revisa en Transporte si pusiste cabina y bodega. Si es una low-cost, apunta peso permitido.");
+      fetchRemoteTips("equipaje");
+    } else if (low.includes("presupuesto") || low.includes("gasto")) {
+      addAssistantMessage("En la pestaña Presupuesto puedes ver Ppto vs Costo real. Si el real es mayor, te aviso aquí.");
+      fetchRemoteTips("presupuesto");
+    } else if (low.includes("día") || low.includes("itinerario")) {
+      addAssistantMessage("Máximo 4-5 actividades fuertes por día y agrupa por zona para no gastar en transporte.");
+      fetchRemoteTips("itinerario");
+    } else {
+      addAssistantMessage("Lo anoto. A medida que llenes el viaje te voy diciendo qué mejorar 😉");
+    }
+  });
+
+  // ====== EXPORT ======
+  $("export-btn").addEventListener("click", () => {
+    const dataStr = JSON.stringify(state, null, 2);
+    const blob = new Blob([dataStr], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "plan-viaje.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // ====== RENDER GENERAL ======
+  function renderAll() {
+    renderTrips();
+    renderItinerary();
+    renderTransport();
+    renderBudget();
+    renderTipsTab();
+    renderSummary();
+    analyzeStateAndAdvise();   // 👈 aquí el asistente ve cambios y llama a la web
+    saveToStorage();
+  }
+
+  // init
+  loadFromStorage();
+  renderAll();
+</script>
+</body>
+</html>
